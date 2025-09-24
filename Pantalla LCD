@@ -1,0 +1,126 @@
+#include <Arduino.h>
+#include <stdint.h>
+//Paso1. Incluir la libreria
+#include <liquidCrystal.h>
+
+//Paso 2. Definir los pines
+#define rs 15
+#define en 2
+#define d0 4
+#define d1 16
+#define d2 17
+#define d3 5
+#define d4 18
+#define d5 19
+#define d6 21
+#define d7 33
+#define btt_avance 33
+#define btt_retroceso 13
+#define debounceDelay 50
+#define pot1 32
+#define pot2 35
+
+//Paso3. Instanciar objeto LCD
+LiquidCrystal lcd(rs,en,d0,d1,d2,d3,d4,d5,d6,d7);
+ 
+//Prototipos de funciones
+void IRAM_ATTR btt1_ISR(void);
+void IRAM_ATTR btt2_ISR(void);
+
+void initbtt1(void);
+volatile bool btt_state1;
+volatile uint32_t last_btt_state1=0;
+
+void initbtt2(void);
+volatile bool btt_state2;
+volatile uint32_t last_btt_state2 = 0;
+
+
+//Variables globales
+volatile int contador;
+int valor1;
+int valor2;
+
+
+//ISRs Rutinas de Interrupción
+void IRAM_ATTR btt1_ISR(void){
+  uint32_t tiempo_rebote1 = millis();
+  if (tiempo_rebote1 - last_btt_state1 > 50) {
+    btt_state1 = true;
+    contador++;
+    last_btt_state1 = tiempo_rebote1;
+  }
+}
+
+void IRAM_ATTR btt2_ISR(void){
+  uint32_t tiempo_rebote2 = millis();
+  if (tiempo_rebote2 - last_btt_state2 > 50) {
+    btt_state2 = true;
+    contador--;
+    last_btt_state2 = tiempo_rebote2;
+  }
+  
+}
+
+
+
+//Configuración
+void setup() {
+  Serial.begin(115200);
+  //Paso 4. Iniciar LCD
+  lcd.begin(16,2); //16 columnas y 2 filas
+  lcd.clear();
+  lcd.setCursor(0,0); //Columna 0, fila 1
+  lcd.print("Pot1");
+  lcd.setCursor(5,0); //Columna 6, fila 1
+  lcd.print("Pot2");
+  lcd.setCursor(10,0); //Columna 11, fila 1
+  lcd.print("Cont");
+
+  initbtt1();
+  initbtt2();
+  contador = 0;
+
+}
+
+
+//Loop infinito
+void loop() {
+  //lcd.clear();
+  valor1=analogRead(pot1);
+  valor2=analogRead(pot2);
+  float voltaje = (valor2/4095)*3.3;
+  lcd.setCursor(0,1); //Columna 0,fila 2
+  lcd.print(valor1);
+  lcd.setCursor(6,1); //Columna 0,fila 2
+  lcd.print(voltaje,2);
+  lcd.setCursor(12,1); //Columna 0,fila 2
+  lcd.print(contador);
+
+  if(contador>255){
+    contador=0;
+  }
+  if(contador<0){
+    contador=255;
+  }
+  Serial.print("Valor 1:");
+  Serial.println(valor1);
+  Serial.print("Valor 2:");
+  Serial.println(valor2);
+  Serial.print("Contador:");
+  Serial.println(contador);
+  delay(500);
+}
+
+
+
+//Definición de funciones
+
+void initbtt1(void){
+  pinMode(btt_avance,INPUT);
+  attachInterrupt(btt_avance,&btt1_ISR,RISING);
+}
+void initbtt2(void){
+  pinMode(btt_retroceso,INPUT);
+  attachInterrupt(btt_retroceso,&btt2_ISR,RISING);
+}
